@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gustavo - Inventario Automotriz (MXN) - Recibos PDF & Registros</title>
+  <meta name="description" content="Inventario Don Gustavo - bandas, filtros, líquidos y aceites. MXN, importación CSV, control de ventas, ingresos, generación de recibos PDF/impresión y registros por producto." />
+
+  <!-- jsPDF (para generar PDF en cliente) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#f5f7fb;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#0f62fe;
+      --accent-2:#0b7bcc;
+      --success:#16a34a;
+      --danger:#ef4444;
+      --shadow: 0 6px 18px rgba(12, 18, 33, 0.08);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;padding:24px;background: linear-gradient(180deg,#f8fafc 0%, var(--bg) 100%);color:#0f172a;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+    header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:22px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px;box-shadow:var(--shadow)}
+    h1{margin:0;font-size:20px}
+    .tagline{color:var(--muted);font-size:13px}
+    .controls{display:flex;gap:12px;align-items:center}
+    .search{display:flex;align-items:center;gap:8px;background:var(--card);padding:8px 12px;border-radius:10px;box-shadow:var(--shadow)}
+    .search input{border:0;outline:none;min-width:220px;font-size:14px;background:transparent}
+    .main{display:grid;grid-template-columns:320px 1fr;gap:20px}
+    .panel{background:var(--card);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+    .panel h3{margin:0 0 12px 0;font-size:15px}
+    .filters label{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--muted);font-size:14px}
+    .range{display:flex;gap:8px;align-items:center}
+    .range input[type="number"]{width:100%;padding:8px;border-radius:8px;border:1px solid #e6e9ef}
+    .clear-btn{margin-top:8px;background:transparent;border:0;color:var(--accent);cursor:pointer;font-weight:600}
+    .toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:12px}
+    .stats{color:var(--muted);font-size:13px}
+    .sort{display:flex;gap:8px;align-items:center}
+    .sort select{padding:8px;border-radius:8px;border:1px solid #e6e9ef;background:white}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+    .card{background:var(--card);border-radius:12px;padding:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+    .card .top{display:flex;gap:12px;align-items:center}
+    .thumb{width:64px;height:64px;border-radius:8px;background:linear-gradient(180deg,#eef2ff,#f8fafc);display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:700;font-size:14px;border:1px dashed #e6eefc}
+    .meta{flex:1}
+    .meta h4{margin:0;font-size:15px}
+    .meta p{margin:4px 0 0 0;color:var(--muted);font-size:13px}
+    .price-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .price{font-weight:700;color:#0b1220}
+    .price small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+    .stock{font-size:12px;color:var(--muted)}
+    .actions{display:flex;gap:8px}
+    .btn{padding:8px 10px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+    .btn.secondary{background:#eef2ff;color:var(--accent)}
+    .btn.primary{background:var(--accent);color:white}
+    .btn.ghost{background:transparent;border:1px solid #e6e9ef;color:var(--muted)}
+    .btn.warn{background:#f59e0b;color:white}
+    .btn.danger{background:var(--danger);color:white}
+    footer{margin-top:20px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+
+    /* Modals */
+    .modal-backdrop{display:none;position:fixed;inset:0;background:rgba(8,12,20,.5);align-items:center;justify-content:center;padding:20px;z-index:50}
+    .modal{background:white;border-radius:12px;max-width:960px;width:100%;padding:18px;box-shadow:0 12px 40px rgba(2,6,23,.5);max-height:90vh;overflow:auto}
+    .modal h3{margin-top:0}
+    .form-row{display:flex;gap:8px}
+    .form-row input, .form-row select, textarea{padding:8px;border-radius:8px;border:1px solid #e6e9ef;width:100%}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid #f1f5f9;text-align:left;font-size:13px}
+    th{color:var(--muted);font-weight:700}
+    pre.sample{background:#0f172a;color:#e6eefc;padding:12px;border-radius:8px;font-size:13px;overflow:auto}
+    .examples p{margin:6px 0;color:var(--muted);font-size:13px}
+    @media (max-width:920px){.main{grid-template-columns:1fr;padding-bottom:40px}header{flex-direction:column;align-items:flex-start;gap:12px}.search input{min-width:120px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">GM</div>
+      <div>
+        <h1> Gustavo - Repuestos y Lubricantes</h1>
+        <div class="tagline">Inventario MXN • Recibos PDF • Registros por producto</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="search" role="search" aria-label="Buscar productos">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="opacity:.6"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <input id="q" placeholder="Buscar por nombre, marca o SKU..." />
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn ghost" id="importCsvBtn">Importar CSV</button>
+        <button class="btn ghost" id="exportCsv">Exportar inventario</button>
+        <button class="btn ghost" id="exportSalesCsv">Exportar ventas</button>
+        <button class="btn ghost" id="exportReceiptsCsv">Exportar ingresos</button>
+        <button class="btn warn" id="viewSalesBtn">Ventas</button>
+        <button class="btn ghost" id="viewReceiptsBtn">Ingresos</button>
+        <button class="btn primary" id="addProductBtn">Añadir producto</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <aside class="panel" aria-label="Filtros y ejemplos">
+      <h3>Filtros</h3>
+
+      <div class="filters" id="filters">
+        <div>
+          <strong>Categoría</strong>
+          <div style="margin-top:8px">
+            <label><input type="checkbox" value="Bandas" checked /> Bandas</label>
+            <label><input type="checkbox" value="Filtros de aceite" checked /> Filtros de aceite</label>
+            <label><input type="checkbox" value="Filtros de gasolina" checked /> Filtros de gasolina</label>
+            <label><input type="checkbox" value="Líquido de frenos" checked /> Líquido de frenos</label>
+            <label><input type="checkbox" value="Aceites" checked /> Aceites</label>
+            <label><input type="checkbox" value="Aditivos" checked /> Aditivos</label>
+            <label><input type="checkbox" value="Transmisión" checked /> Transmisión</label>
+          </div>
+        </div>
+
+        <hr style="border:0;border-top:1px solid #eef2f5;margin:12px 0"/>
+
+        <div>
+          <strong>Marca</strong>
+          <div style="margin-top:8px">
+            <label><input type="checkbox" value="Valvoline" checked /> Valvoline</label>
+            <label><input type="checkbox" value="Quaker State" checked /> Quaker State</label>
+            <label><input type="checkbox" value="Akron" checked /> Akron</label>
+            <label><input type="checkbox" value="Genérico" checked /> Genérico</label>
+          </div>
+        </div>
+
+        <hr style="border:0;border-top:1px solid #eef2f5;margin:12px 0"/>
+
+        <div>
+          <strong>Viscosidad (aceites)</strong>
+          <div style="margin-top:8px">
+            <label><input type="checkbox" value="80W-90" checked /> 80W-90</label>
+            <label><input type="checkbox" value="20W-50" checked /> 20W-50</label>
+            <label><input type="checkbox" value="25W-50" checked /> 25W-50</label>
+            <label><input type="checkbox" value="20W-60" checked /> 20W-60</label>
+          </div>
+        </div>
+
+        <hr style="border:0;border-top:1px solid #eef2f5;margin:12px 0"/>
+
+        <div>
+          <strong>Rango de precio (MXN)</strong>
+          <div class="range" style="margin-top:8px">
+            <input type="number" id="priceMin" placeholder="Mín" min="0" />
+            <input type="number" id="priceMax" placeholder="Máx" min="0" />
+          </div>
+        </div>
+
+        <button class="clear-btn" id="clearFilters">Limpiar filtros</button>
+
+        <hr style="border:0;border-top:1px solid #eef2f5;margin:12px 0"/>
+
+
+...</pre>
+        </div>
+
+      </div>
+    </aside>
+
+    <section>
+      <div class="panel" style="margin-bottom:12px;padding:12px">
+        <div class="toolbar">
+          <div>
+            <div class="stats"><span id="count">0</span> productos • <span id="lastUpdated">Actualizado: ahora</span></div>
+          </div>
+
+          <div class="sort">
+            <label style="color:var(--muted);font-size:13px">Ordenar:</label>
+            <select id="sortBy">
+              <option value="relevance">Relevancia</option>
+              <option value="priceAsc">Precio: menor a mayor</option>
+              <option value="priceDesc">Precio: mayor a menor</option>
+              <option value="stockDesc">Stock: mayor primero</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid" id="grid"></div>
+      </div>
+
+      <footer>
+        <div>Don Gustavo • Inventario para Productos Gustavo (San pedro el Alto)</div>
+        <div>Contacto: • Tel: +52 712 147 6327</div>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Modal: add/edit product -->
+  <div id="modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle">Añadir producto</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <input id="p_name" placeholder="Nombre del producto" />
+        <input id="p_brand" placeholder="Marca" />
+        <input id="p_category" placeholder="Categoría" />
+        <input id="p_visc" placeholder="Viscosidad (ej. 20W-50)" />
+        <input id="p_price" placeholder="Precio (MXN)" type="number" />
+        <input id="p_stock" placeholder="Stock inicial" type="number" />
+        <input id="p_sku" placeholder="SKU" />
+        <input id="p_desc" placeholder="Descripción" />
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button class="btn ghost" id="cancelModal">Cancelar</button>
+        <button class="btn primary" id="saveProduct">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: import CSV -->
+  <div id="importModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <h3 id="importTitle">Importar inventario desde CSV</h3>
+      <p style="color:var(--muted);margin-top:0">Encabezados: id,name,brand,category,viscosity,price,stock,sku,desc</p>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <input type="file" id="importFile" accept=".csv" />
+        <label><input type="radio" name="importMode" value="merge" checked /> Merge (agrega/actualiza)</label>
+        <label><input type="radio" name="importMode" value="replace" /> Reemplazar inventario</label>
+      </div>
+      <div id="importPreview" style="margin-bottom:8px;color:var(--muted)"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn ghost" id="cancelImport">Cancelar</button>
+        <button class="btn primary" id="doImport">Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: sale -->
+  <div id="saleModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="saleTitle">
+      <h3 id="saleTitle">Registrar venta</h3>
+      <div style="display:grid;gap:8px">
+        <div style="display:flex;gap:8px"><input id="sale_product" disabled /><input id="sale_sku" disabled /></div>
+        <div class="form-row">
+          <input id="sale_qty" type="number" min="1" placeholder="Cantidad" />
+          <input id="sale_price" type="number" min="0" step="0.01" placeholder="Precio unitario (MXN)" />
+        </div>
+        <input id="sale_customer" placeholder="Cliente (opcional)" />
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn ghost" id="cancelSale">Cancelar</button>
+          <button class="btn primary" id="saveSale">Registrar venta + Generar recibo</button>
+        </div>
+        <div style="margin-top:8px;color:var(--muted);font-size:13px">Al registrar la venta se generará un recibo PDF y se podrá imprimir en ticket.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: sales history -->
+  <div id="salesModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="salesTitle">
+      <h3 id="salesTitle">Historial de ventas</h3>
+      <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="color:var(--muted)">Ventas totales: <span id="salesCount">0</span></div>
+        <div>
+          <button class="btn ghost" id="undoLastSale">Deshacer última venta</button>
+          <button class="btn ghost" id="clearSales">Vaciar historial</button>
+        </div>
+      </div>
+      <div style="overflow:auto;max-height:60vh">
+        <table id="salesTable"><thead><tr><th>Fecha</th><th>Producto</th><th>SKU</th><th>Cant.</th><th>Precio unit.</th><th>Total</th><th>Cliente</th><th>Acciones</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn primary" id="closeSales">Cerrar</button></div>
+    </div>
+  </div>
+
+  <!-- Modal: register receipt (nuevo inventario) -->
+  <div id="receiptModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
+      <h3 id="receiptTitle">Registrar nuevo ingreso (nuevo inventario)</h3>
+      <div style="display:grid;gap:8px">
+        <label style="font-size:13px;color:var(--muted)">Selecciona producto (o deja en blanco para crear nuevo)</label>
+        <select id="receipt_product_select"><option value="">-- Nuevo producto --</option></select>
+        <input id="receipt_new_name" placeholder="Nombre (si es nuevo producto)" />
+        <input id="receipt_new_brand" placeholder="Marca (si es nuevo producto)" />
+        <input id="receipt_new_category" placeholder="Categoría (si es nuevo producto)" />
+        <div class="form-row">
+          <input id="receipt_qty" type="number" min="1" placeholder="Cantidad" />
+          <input id="receipt_unitcost" type="number" min="0" step="0.01" placeholder="Costo unitario (MXN)" />
+        </div>
+        <input id="receipt_supplier" placeholder="Proveedor" />
+        <div style="display:flex;gap:8px">
+          <input id="receipt_date" type="date" />
+          <input id="receipt_reference" placeholder="Ref. compra / factura" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn ghost" id="cancelReceipt">Cancelar</button>
+          <button class="btn primary" id="saveReceipt">Registrar ingreso + Generar recibo</button>
+        </div>
+        <div style="margin-top:8px;color:var(--muted);font-size:13px">Al registrar el ingreso se generará un comprobante PDF (factura/recepción) para imprimir o guardar.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: receipts history -->
+  <div id="receiptsModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="receiptsTitle">
+      <h3 id="receiptsTitle">Historial de ingresos</h3>
+      <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="color:var(--muted)">Ingresos totales: <span id="receiptsCount">0</span></div>
+        <div>
+          <button class="btn ghost" id="undoLastReceipt">Deshacer último ingreso</button>
+          <button class="btn ghost" id="clearReceipts">Vaciar ingresos</button>
+        </div>
+      </div>
+      <div style="overflow:auto;max-height:60vh">
+        <table id="receiptsTable"><thead><tr><th>Fecha</th><th>Producto</th><th>SKU</th><th>Cant.</th><th>Costo unit.</th><th>Total</th><th>Proveedor</th><th>Ref</th><th>Acciones</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn primary" id="closeReceipts">Cerrar</button></div>
+    </div>
+  </div>
+
+  <!-- Modal: product records (ventas + ingresos por producto) -->
+  <div id="productRecordsModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="recordsTitle">
+      <h3 id="recordsTitle">Registros del producto</h3>
+      <div id="recordsProductHeader" style="margin-bottom:8px;color:var(--muted)"></div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button class="btn primary" id="printProductRecords">Imprimir listado</button>
+        <button class="btn ghost" id="exportProductRecordsCsv">Exportar CSV</button>
+      </div>
+      <div style="overflow:auto;max-height:60vh">
+        <table id="productRecordsTable"><thead><tr><th>Tipo</th><th>Fecha</th><th>Cantidad</th><th>Precio/Costo</th><th>Total</th><th>Referencia/Cliente</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn primary" id="closeProductRecords">Cerrar</button></div>
+    </div>
+  </div>
+
+  <script>
+    // Acceso a jsPDF (UMD)
+    const { jsPDF } = window.jspdf || {};
+
+    /* Helper: formato MXN */
+    function fmtMXN(v){ return (v===null||v===undefined) ? 'MX$0.00' : Number(v).toLocaleString('es-MX',{style:'currency',currency:'MXN'}); }
+
+    /* Datos por defecto (ejemplos para CDMX) */
+    const DEFAULT_PRODUCTS = [
+      {id:1,name:"Banda de distribución (genérica)",category:"Bandas",brand:"Genérico",viscosity:"",price:450.00,stock:20,sku:"BAND-001",desc:"Banda de caucho reforzada para motores 4 cilindros."},
+      {id:2,name:"Filtro de aceite (paper element)",category:"Filtros de aceite",brand:"Genérico",viscosity:"",price:150.00,stock:50,sku:"FILT-A-100",desc:"Filtro de aceite compatible con múltiples modelos."},
+      {id:3,name:"Filtro de gasolina (cartucho)",category:"Filtros de gasolina",brand:"Genérico",viscosity:"",price:220.00,stock:35,sku:"FILT-G-200",desc:"Filtro de combustible de alto flujo."},
+      {id:4,name:"Líquido de frenos DOT4 - 1L",category:"Líquido de frenos",brand:"Genérico",viscosity:"",price:120.00,stock:60,sku:"LFR-DOT4-1L",desc:"Líquido de frenos DOT4 de alto rendimiento."},
+      {id:5,name:"Akron Aditivo para diésel - 500ml",category:"Aditivos",brand:"Akron",viscosity:"",price:160.00,stock:40,sku:"AKR-AD-DIE-500",desc:"Mejora la combustión y protege el sistema de inyección."},
+      {id:6,name:"Valvoline 80W-90 - 1L (engranajes)",category:"Aceites",brand:"Valvoline",viscosity:"80W-90",price:200.00,stock:25,sku:"VAL-8090-1L",desc:"Aceite para diferencial y cajas de transferencia."},
+      {id:7,name:"Quaker State 20W-50 - 1L",category:"Aceites",brand:"Quaker State",viscosity:"20W-50",price:180.00,stock:32,sku:"QS-2050-1L",desc:"Aceite multigrado para motores de alto kilometraje."},
+      {id:8,name:"Quaker State 25W-50 - 1L",category:"Aceites",brand:"Quaker State",viscosity:"25W-50",price:200.00,stock:18,sku:"QS-2550-1L",desc:"Formulación para motores exigentes."},
+      {id:9,name:"Quaker State 20W-60 - 1L",category:"Aceites",brand:"Quaker State",viscosity:"20W-60",price:210.00,stock:12,sku:"QS-2060-1L",desc:"Mayor protección en altas temperaturas."},
+      {id:10,name:"Fluido de transmisión Mercon - 1L",category:"Transmisión",brand:"Genérico",viscosity:"",price:180.00,stock:40,sku:"TR-MERCON-1L",desc:"Fluido de transmisión compatible Mercon."}
+    ];
+
+    /* Keys de persistencia */
+    const STORAGE_KEY = 'don_gustavo_inventory_v1';
+    const SALES_KEY = 'don_gustavo_sales_v1';
+    const RECEIPTS_KEY = 'don_gustavo_receipts_v1';
+
+    /* Carga y guardado */
+    function loadProducts(){
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(raw){
+          const parsed = JSON.parse(raw);
+          return parsed.map(p => ({ id: Number(p.id), name:p.name, category:p.category, brand:p.brand, viscosity:p.viscosity||'', price:Number(p.price)||0, stock:Number(p.stock)||0, sku:p.sku||('SKU-'+Date.now()), desc:p.desc||'' }));
+        }
+      } catch(e){ console.warn('Error leyendo inventario', e) }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PRODUCTS));
+      return JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+    }
+    function loadSales(){ try { const raw = localStorage.getItem(SALES_KEY); if(raw) return JSON.parse(raw).map(s => ({...s, date:new Date(s.date)})); } catch(e){console.warn(e)} return []; }
+    function loadReceipts(){ try { const raw = localStorage.getItem(RECEIPTS_KEY); if(raw) return JSON.parse(raw).map(r => ({...r, date:new Date(r.date)})); } catch(e){console.warn(e)} return []; }
+
+    function saveProducts(){ try { localStorage.setItem(STORAGE_KEY, JSON.stringify(products)); } catch(e){ console.warn(e); } }
+    function saveSales(){ try { const toStore = sales.map(s => ({...s, date: s.date.toISOString()})); localStorage.setItem(SALES_KEY, JSON.stringify(toStore)); } catch(e){ console.warn(e); } }
+    function saveReceipts(){ try { const toStore = receipts.map(r => ({...r, date: r.date.toISOString()})); localStorage.setItem(RECEIPTS_KEY, JSON.stringify(toStore)); } catch(e){ console.warn(e); } }
+
+    /* Estado */
+    let products = loadProducts();
+    let sales = loadSales();
+    let receipts = loadReceipts();
+
+    let state = {
+      q: '',
+      categories: new Set(["Bandas","Filtros de aceite","Filtros de gasolina","Líquido de frenos","Aceites","Aditivos","Transmisión"]),
+      brands: new Set(["Valvoline","Quaker State","Akron","Genérico"]),
+      viscosities: new Set(["80W-90","20W-50","25W-50","20W-60"]),
+      priceMin: null, priceMax: null, sortBy: 'relevance'
+    };
+
+    const $ = sel => document.querySelector(sel);
+    const $all = sel => Array.from(document.querySelectorAll(sel));
+
+    /* Render inventario */
+    function render(){
+      const grid = $('#grid');
+      const q = state.q.trim().toLowerCase();
+      const filtered = products.filter(p=>{
+        if(!state.categories.has(p.category)) return false;
+        if(!state.brands.has(p.brand)) return false;
+        if(p.viscosity && state.viscosities.size>0 && !state.viscosities.has(p.viscosity)) return false;
+        if(state.priceMin !== null && p.price < state.priceMin) return false;
+        if(state.priceMax !== null && p.price > state.priceMax) return false;
+        if(q){
+          const hay = (p.name + ' ' + p.brand + ' ' + p.sku + ' ' + (p.desc||'')).toLowerCase();
+          if(!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if(state.sortBy === 'priceAsc') filtered.sort((a,b)=>a.price-b.price);
+      else if(state.sortBy === 'priceDesc') filtered.sort((a,b)=>b.price-a.price);
+      else if(state.sortBy === 'stockDesc') filtered.sort((a,b)=>b.stock-a.stock);
+
+      $('#count').textContent = filtered.length;
+      $('#lastUpdated').textContent = new Date().toLocaleString('es-MX');
+
+      grid.innerHTML = '';
+      if(filtered.length === 0){ grid.innerHTML = '<div style="padding:28px;color:var(--muted);">No se encontraron productos.</div>'; return; }
+
+      for(const p of filtered){
+        const card = document.createElement('div'); card.className='card';
+        card.innerHTML = `
+          <div class="top">
+            <div class="thumb">${(p.brand && p.brand[0])?p.brand.charAt(0).toUpperCase():'P'}</div>
+            <div class="meta">
+              <h4 title="${escapeHtml(p.name)}">${p.name}</h4>
+              <p>${p.brand} • ${p.category} ${p.viscosity? '• ' + p.viscosity : ''}</p>
+            </div>
+          </div>
+          <div class="price-row">
+            <div>
+              <div class="price">${fmtMXN(p.price)}</div>
+              <small class="stock">${p.stock} en stock • SKU: ${escapeHtml(p.sku)}</small>
+            </div>
+            <div class="actions">
+              <button class="btn secondary" onclick="viewProduct(${p.id})">Detalles</button>
+              <button class="btn ghost" onclick="duplicateProduct(${p.id})">Duplicar</button>
+              <button class="btn primary" onclick="openSaleModal(${p.id})">Vender</button>
+              <button class="btn ghost" onclick="openReceiptModalFor(${p.id})" title="Registrar ingreso para este producto">Ingreso</button>
+              <button class="btn ghost" onclick="openProductRecords(${p.id})" title="Ver registros de este producto">Registros</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+
+      populateProductSelect();
+    }
+
+    function escapeHtml(str){ return String(str).replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' })[m]); }
+
+    /* Inicializar filtros y eventos */
+    function initFilters(){
+      $all('#filters input[type="checkbox"]').forEach(cb=>{
+        cb.addEventListener('change', e=>{
+          const val = e.target.value;
+          if(["Bandas","Filtros de aceite","Filtros de gasolina","Líquido de frenos","Aceites","Aditivos","Transmisión"].includes(val)){
+            e.target.checked ? state.categories.add(val) : state.categories.delete(val);
+          } else if(["Valvoline","Quaker State","Akron","Genérico"].includes(val)) {
+            e.target.checked ? state.brands.add(val) : state.brands.delete(val);
+          } else {
+            e.target.checked ? state.viscosities.add(val) : state.viscosities.delete(val);
+          }
+          render();
+        });
+      });
+
+      $('#q').addEventListener('input', e=>{ state.q = e.target.value; render(); });
+      $('#priceMin').addEventListener('change', e=>{ const v=e.target.valueAsNumber; state.priceMin=isNaN(v)?null:v; render(); });
+      $('#priceMax').addEventListener('change', e=>{ const v=e.target.valueAsNumber; state.priceMax=isNaN(v)?null:v; render(); });
+      $('#sortBy').addEventListener('change', e=>{ state.sortBy=e.target.value; render(); });
+
+      $('#clearFilters').addEventListener('click', ()=>{
+        state = { q:'', categories:new Set(["Bandas","Filtros de aceite","Filtros de gasolina","Líquido de frenos","Aceites","Aditivos","Transmisión"]), brands:new Set(["Valvoline","Quaker State","Akron","Genérico"]), viscosities:new Set(["80W-90","20W-50","25W-50","20W-60"]), priceMin:null, priceMax:null, sortBy:'relevance' };
+        $('#q').value=''; $all('#filters input[type="checkbox"]').forEach(cb=>cb.checked=true); $('#priceMin').value=''; $('#priceMax').value=''; $('#sortBy').value='relevance'; render();
+      });
+    }
+
+    /* Productos: ver, duplicar */
+    function viewProduct(id){
+      const p = products.find(x=>x.id===id); if(!p) return alert('Producto no encontrado');
+      const info = [
+        `Nombre: ${p.name}`,
+        `Marca: ${p.brand}`,
+        `Categoría: ${p.category}`,
+        `Viscosidad: ${p.viscosity || '-'}`,
+        `Precio: ${fmtMXN(p.price)}`,
+        `Stock: ${p.stock}`,
+        `SKU: ${p.sku}`,
+        '',
+        `Descripción:`,
+        `${p.desc || '-'}`
+      ].join('\n');
+      // show prompt-like modal behavior using alert for simplicity, but offer links to records and printing:
+      const openRecords = confirm(info + '\n\n¿Ver registros de este producto? (Aceptar = Sí)');
+      if(openRecords) openProductRecords(id);
+    }
+    function duplicateProduct(id){
+      const p = products.find(x=>x.id===id); if(!p) return;
+      const copy = {...p, id: Date.now(), sku: p.sku + '-C', stock: 0};
+      products.push(copy); saveProducts(); render(); alert('Producto duplicado. Revise SKU y stock.');
+    }
+
+    /* Export inventario y ventas/receipts */
+    function exportCSV(){
+      const headers = ["id","name","brand","category","viscosity","price","stock","sku","desc"];
+      const rows = products.map(p => headers.map(h => `"${String(p[h] ?? '').replace(/"/g,'""')}"`).join(','));
+      const csv = [headers.join(','), ...rows].join('\n');
+      downloadBlob(csv, 'inventario_don_gustavo_mx.csv', 'text/csv');
+    }
+    function exportSalesCSV(){
+      const headers = ["id","date","productId","productName","sku","quantity","unitPrice","total","customer"];
+      const rows = sales.map(s => headers.map(h => h==='date' ? `"${s.date.toISOString()}"` : `"${String(s[h] ?? '').replace(/"/g,'""')}"`).join(','));
+      const csv = [headers.join(','), ...rows].join('\n');
+      downloadBlob(csv, 'ventas_don_gustavo_mx.csv', 'text/csv');
+    }
+    function exportReceiptsCSV(){
+      const headers = ["id","date","productId","productName","sku","quantity","unitCost","total","supplier","reference"];
+      const rows = receipts.map(r => headers.map(h => {
+        if(h==='date') return `"${r.date.toISOString()}"`;
+        if(h==='total') return `"${(Number(r.quantity) * Number(r.unitCost)).toFixed(2)}"`;
+        return `"${String(r[h] ?? '').replace(/"/g,'""')}"`;
+      }).join(','));
+      const csv = [headers.join(','), ...rows].join('\n');
+      downloadBlob(csv, 'ingresos_don_gustavo_mx.csv', 'text/csv');
+    }
+    function downloadBlob(content, filename, type){ const blob = new Blob([content],{type}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url); }
+
+    /* Import CSV parsing & import (same as before) */
+    function parseCSV(text){
+      const lines = text.split(/\r\n|\n/).filter(l=>l.trim()!=='');
+      const rows = [];
+      for(const line of lines){
+        const row=[]; let cur='', inQuotes=false;
+        for(let i=0;i<line.length;i++){
+          const ch=line[i];
+          if(inQuotes){
+            if(ch==='"'){ if(line[i+1]==='"'){cur+='"'; i++;} else {inQuotes=false;} } else cur+=ch;
+          } else {
+            if(ch==='"'){ inQuotes=true; } else if(ch===','){ row.push(cur); cur=''; } else cur+=ch;
+          }
+        }
+        row.push(cur); rows.push(row);
+      }
+      return rows;
+    }
+    function previewImportFile(file, onPreview){
+      const reader=new FileReader();
+      reader.onload=()=>{
+        try {
+          const rows = parseCSV(reader.result);
+          if(rows.length===0) return onPreview({ok:false,message:'CSV vacío'});
+          const headers = rows[0].map(h=>h.trim());
+          const required = ['id','name','brand','category','viscosity','price','stock','sku','desc'];
+          const missing = required.filter(r=>!headers.includes(r));
+          if(missing.length) return onPreview({ok:false,message:'Faltan encabezados: '+missing.join(', ')});
+          const sample = rows.slice(1,6).map(r => { const obj={}; headers.forEach((h,i)=>obj[h]=r[i]??''); return obj; });
+          onPreview({ok:true,headers,sample});
+        } catch(e){ onPreview({ok:false,message:String(e)}); }
+      };
+      reader.onerror = ()=> onPreview({ok:false,message:'No se pudo leer el archivo'});
+      reader.readAsText(file,'UTF-8');
+    }
+    function doImportFromFile(file, mode){
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const rows = parseCSV(reader.result);
+          if(rows.length <= 1) return alert('CSV sin datos');
+          const headers = rows[0].map(h=>h.trim());
+          const idx = {}; headers.forEach((h,i)=>idx[h]=i);
+          const imported = [];
+          for(let i=1;i<rows.length;i++){
+            const r=rows[i]; if(r.length===0) continue;
+            const p = {
+              id: r[idx['id']] ? Number(r[idx['id']]) : Date.now()+i,
+              name: r[idx['name']] ?? '',
+              brand: r[idx['brand']] ?? 'Genérico',
+              category: r[idx['category']] ?? 'Genérico',
+              viscosity: r[idx['viscosity']] ?? '',
+              price: Number((r[idx['price']] || 0)),
+              stock: Number((r[idx['stock']] || 0)),
+              sku: r[idx['sku']] ?? ('SKU-'+Date.now()+i),
+              desc: r[idx['desc']] ?? ''
+            };
+            imported.push(p);
+          }
+          if(mode==='replace'){ products = imported; saveProducts(); render(); alert(`Importación completa: inventario reemplazado (${imported.length})`); closeModal('importModal'); return; }
+          let updated=0, added=0;
+          for(const ip of imported){
+            const byId = products.find(p => Number(p.id) === Number(ip.id));
+            const bySku = products.find(p => p.sku && ip.sku && p.sku === ip.sku);
+            if(byId){ Object.assign(byId, ip); updated++; }
+            else if(bySku){ Object.assign(bySku, ip); updated++; }
+            else { products.push(ip); added++; }
+          }
+          saveProducts(); render(); alert(`Importación completa: ${added} agregados, ${updated} actualizados.`); closeModal('importModal');
+        } catch(e){ alert('Error en importación: ' + e); }
+      };
+      reader.onerror = ()=> alert('No se pudo leer el archivo');
+      reader.readAsText(file,'UTF-8');
+    }
+
+    /* Ventas */
+    function openSaleModal(productId){
+      const p = products.find(x=>x.id===productId); if(!p) return alert('Producto no encontrado');
+      $('#sale_product').value = p.name; $('#sale_sku').value = p.sku; $('#sale_qty').value = 1; $('#sale_price').value = p.price.toFixed(2); $('#sale_customer').value=''; $('#saveSale').dataset.productId = productId; openModal('saleModal');
+    }
+    function registerSale(){
+      const productId = Number($('#saveSale').dataset.productId);
+      const qty = Number($('#sale_qty').value);
+      const unitPrice = Number($('#sale_price').value);
+      const customer = $('#sale_customer').value.trim();
+      if(!productId || isNaN(qty) || qty<=0) return alert('Cantidad inválida');
+      if(isNaN(unitPrice) || unitPrice<0) return alert('Precio inválido');
+      const p = products.find(x=>x.id===productId); if(!p) return alert('Producto no encontrado');
+      if(p.stock < qty){
+        const ok = confirm(`Stock insuficiente (${p.stock}). ¿Permitir venta y dejar stock negativo?`);
+        if(!ok) return;
+      }
+      p.stock = p.stock - qty;
+      const sale = { id: Date.now(), date: new Date(), productId: p.id, productName: p.name, sku: p.sku, quantity: qty, unitPrice: unitPrice, total: Number((qty*unitPrice).toFixed(2)), customer: customer||'' };
+      sales.push(sale); saveProducts(); saveSales(); render(); refreshSalesTable(); closeModal('saleModal');
+
+      // Generar recibo PDF y abrir vista para imprimir (usa jsPDF si está disponible)
+      try {
+        generateReceiptPDF(sale, 'Venta');
+      } catch(e){
+        console.warn('No se pudo generar PDF automáticamente', e);
+      }
+
+      alert(`Venta registrada: ${qty} x ${p.name} • Total ${fmtMXN(sale.total)}\nSe generó un recibo (puede imprimirse).`);
+    }
+    function refreshSalesTable(){ const tbody = $('#salesTable tbody'); tbody.innerHTML=''; sales.forEach(s=>{}); for(const s of sales.slice().reverse()){ const tr=document.createElement('tr'); tr.innerHTML = `<td>${s.date.toLocaleString('es-MX')}</td><td>${escapeHtml(s.productName)}</td><td>${escapeHtml(s.sku)}</td><td>${s.quantity}</td><td>${fmtMXN(s.unitPrice)}</td><td>${fmtMXN(s.total)}</td><td>${escapeHtml(s.customer||'-')}</td><td><button class="btn ghost" onclick="generateReceiptPDFById(${s.id}, 'Venta')">Recibo</button></td>`; tbody.appendChild(tr); } $('#salesCount').textContent = sales.length; }
+
+    function undoLastSale(){ if(sales.length===0) return alert('No hay ventas'); const s = sales.pop(); const prod = products.find(p => p.id===s.productId); if(prod) prod.stock = prod.stock + s.quantity; saveSales(); saveProducts(); render(); refreshSalesTable(); alert('Última venta deshecha. Stock restaurado.'); }
+    function clearSales(){ if(!confirm('Vaciar historial de ventas? Esto no restaurará stock automáticamente.')) return; sales = []; saveSales(); refreshSalesTable(); alert('Historial vaciado.'); }
+
+    /* Ingresos (registro de nuevo inventario) */
+    function populateProductSelect(){
+      const sel = $('#receipt_product_select');
+      sel.innerHTML = '<option value="">-- Nuevo producto --</option>';
+      products.forEach(p => {
+        const opt = document.createElement('option'); opt.value = p.id; opt.textContent = `${p.name} — ${p.sku} (${p.stock} en stock)`; sel.appendChild(opt);
+      });
+    }
+
+    function openReceiptModalFor(productId){
+      populateProductSelect();
+      if(productId){
+        $('#receipt_product_select').value = productId;
+        $('#receipt_new_name').value = ''; $('#receipt_new_brand').value = ''; $('#receipt_new_category').value = '';
+      } else {
+        $('#receipt_product_select').value = '';
+        $('#receipt_new_name').value = ''; $('#receipt_new_brand').value = ''; $('#receipt_new_category').value = '';
+      }
+      $('#receipt_qty').value = 1; $('#receipt_unitcost').value = ''; $('#receipt_supplier').value=''; $('#receipt_date').value = new Date().toISOString().slice(0,10); $('#receipt_reference').value='';
+      openModal('receiptModal');
+    }
+
+    function registerReceipt(){
+      const selected = $('#receipt_product_select').value;
+      const qty = Number($('#receipt_qty').value);
+      const unitCost = Number($('#receipt_unitcost').value);
+      const supplier = $('#receipt_supplier').value.trim();
+      const reference = $('#receipt_reference').value.trim();
+      const dateVal = $('#receipt_date').value;
+      if(isNaN(qty) || qty <= 0) return alert('Cantidad inválida');
+      if(isNaN(unitCost) || unitCost < 0) return alert('Costo unitario inválido');
+
+      let productId = null;
+      if(selected){
+        productId = Number(selected);
+        const p = products.find(x => x.id === productId);
+        if(!p) return alert('Producto seleccionado no encontrado');
+        p.stock = p.stock + qty;
+      } else {
+        const name = $('#receipt_new_name').value.trim();
+        const brand = $('#receipt_new_brand').value.trim() || 'Genérico';
+        const category = $('#receipt_new_category').value.trim() || 'Genérico';
+        if(!name) return alert('Para crear un nuevo producto debe especificar el nombre.');
+        const newP = { id: Date.now(), name, brand, category, viscosity:'', price: unitCost, stock: qty, sku: 'SKU-' + Date.now().toString().slice(-6), desc: 'Creado desde ingreso: ' + (reference||'') };
+        products.push(newP);
+        productId = newP.id;
+      }
+
+      const pForReceipt = products.find(x => x.id === productId);
+      const receipt = { id: Date.now(), date: dateVal ? new Date(dateVal) : new Date(), productId: pForReceipt.id, productName: pForReceipt.name, sku: pForReceipt.sku, quantity: qty, unitCost: Number(unitCost), supplier: supplier||'', reference: reference||'' };
+      receipts.push(receipt);
+      saveReceipts(); saveProducts(); render(); refreshReceiptsTable(); closeModal('receiptModal');
+
+      // Generar comprobante PDF de ingreso
+      try {
+        generateReceiptPDF(receipt, 'Ingreso');
+      } catch(e){
+        console.warn('No se pudo generar PDF automáticamente', e);
+      }
+
+      alert(`Ingreso registrado: ${qty} x ${pForReceipt.name} • Total ${fmtMXN(qty * unitCost)}\nSe generó comprobante PDF (puede imprimirse).`);
+    }
+
+    function refreshReceiptsTable(){
+      const tbody = $('#receiptsTable tbody'); tbody.innerHTML = '';
+      for(const r of receipts.slice().reverse()){
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.date.toLocaleDateString('es-MX')}</td><td>${escapeHtml(r.productName)}</td><td>${escapeHtml(r.sku)}</td><td>${r.quantity}</td><td>${fmtMXN(r.unitCost)}</td><td>${fmtMXN(r.quantity * r.unitCost)}</td><td>${escapeHtml(r.supplier || '-')}</td><td>${escapeHtml(r.reference || '-')}</td><td><button class="btn ghost" onclick="generateReceiptPDFById(${r.id}, 'Ingreso')">Comprobante</button></td>`;
+        tbody.appendChild(tr);
+      }
+      $('#receiptsCount').textContent = receipts.length;
+    }
+
+    function undoLastReceipt(){ if(receipts.length===0) return alert('No hay ingresos para deshacer'); const r = receipts.pop(); const prod = products.find(p => p.id === r.productId); if(prod){ prod.stock = prod.stock - r.quantity; } saveReceipts(); saveProducts(); refreshReceiptsTable(); render(); alert('Último ingreso deshecho y stock ajustado.'); }
+    function clearReceipts(){ if(!confirm('Vaciar historial de ingresos? Esto no restaurará stock.')) return; receipts = []; saveReceipts(); refreshReceiptsTable(); alert('Ingresos eliminados.'); }
+
+    /* Registros por producto (ventas + ingresos) */
+    function openProductRecords(productId){
+      const p = products.find(x=>x.id===productId);
+      if(!p) return alert('Producto no encontrado');
+      $('#recordsProductHeader').textContent = `${p.name} — SKU: ${p.sku} — Stock actual: ${p.stock}`;
+      const rows = [];
+
+      // combinar recibos y ventas para este producto
+      receipts.filter(r=>r.productId===productId).forEach(r=>{
+        rows.push({ type:'Ingreso', date: r.date, quantity: r.quantity, unit: r.unitCost, total: r.quantity * r.unitCost, ref: r.supplier || r.reference || '' });
+      });
+      sales.filter(s=>s.productId===productId).forEach(s=>{
+        rows.push({ type:'Venta', date: s.date, quantity: s.quantity, unit: s.unitPrice, total: s.total, ref: s.customer || '' });
+      });
+
+      rows.sort((a,b)=>b.date - a.date); // descendente
+      const tbody = $('#productRecordsTable tbody'); tbody.innerHTML = '';
+      rows.forEach(r=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.type}</td><td>${r.date.toLocaleString('es-MX')}</td><td>${r.quantity}</td><td>${fmtMXN(r.unit)}</td><td>${fmtMXN(r.total)}</td><td>${escapeHtml(r.ref||'-')}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      // actions
+      $('#printProductRecords').onclick = ()=> printProductRecords(productId);
+      $('#exportProductRecordsCsv').onclick = ()=> exportProductRecordsCsv(productId);
+
+      openModal('productRecordsModal');
+    }
+
+    function printProductRecords(productId){
+      const p = products.find(x=>x.id===productId); if(!p) return;
+      const rows = [];
+      receipts.filter(r=>r.productId===productId).forEach(r=>rows.push({type:'Ingreso', date: r.date, quantity: r.quantity, unit: r.unitCost, total: r.quantity*r.unitCost, ref: r.supplier || r.reference || ''}));
+      sales.filter(s=>s.productId===productId).forEach(s=>rows.push({type:'Venta', date:s.date, quantity:s.quantity, unit:s.unitPrice, total:s.total, ref: s.customer || ''}));
+      rows.sort((a,b)=>b.date-a.date);
+
+      let html = `<html><head><title>Registros - ${p.name}</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:12px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px;text-align:left}th{background:#f5f5f5}</style></head><body><h3>Registros - ${p.name} (SKU: ${p.sku})</h3><p>Stock actual: ${p.stock}</p><table><thead><tr><th>Tipo</th><th>Fecha</th><th>Cant.</th><th>Precio/Costo</th><th>Total</th><th>Ref/Cliente</th></tr></thead><tbody>`;
+      for(const r of rows) html += `<tr><td>${r.type}</td><td>${r.date.toLocaleString('es-MX')}</td><td>${r.quantity}</td><td>${fmtMXN(r.unit)}</td><td>${fmtMXN(r.total)}</td><td>${escapeHtml(r.ref||'-')}</td></tr>`;
+      html += `</tbody></table></body></html>`;
+      const w = window.open('', '_blank');
+      w.document.write(html);
+      w.document.close();
+      w.print();
+    }
+
+    function exportProductRecordsCsv(productId){
+      const p = products.find(x=>x.id===productId); if(!p) return;
+      const headers = ["type","date","quantity","unit_price_or_cost","total","ref"];
+      const rows = [];
+      receipts.filter(r=>r.productId===productId).forEach(r=>rows.push([ "Ingreso", r.date.toISOString(), r.quantity, r.unitCost.toFixed(2), (r.quantity*r.unitCost).toFixed(2), r.supplier || r.reference || '' ]));
+      sales.filter(s=>s.productId===productId).forEach(s=>rows.push([ "Venta", s.date.toISOString(), s.quantity, s.unitPrice.toFixed(2), s.total.toFixed(2), s.customer || '' ]));
+      const csv = [headers.join(','), ...rows.map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(','))].join('\n');
+      downloadBlob(csv, `registros_${p.sku || p.id}.csv`, 'text/csv');
+    }
+
+    /* Generación de recibo PDF (venta o ingreso) con jsPDF y opción de imprimir */
+    function generateReceiptPDF(record, typeLabel){
+      // typeLabel: 'Venta' o 'Ingreso'
+      if(typeof jsPDF === 'undefined') {
+        // fallback: abrir ventana con HTML y print
+        return generateReceiptHTMLandPrint(record, typeLabel);
+      }
+      const doc = new jsPDF({ unit: 'pt', format: 'A4' });
+      const left = 36;
+      let y = 40;
+      doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('Don Gustavo - Repuestos y Lubricantes', left, y); y += 20;
+      doc.setFontSize(10); doc.setFont(undefined, 'normal'); doc.text('Dirección: Ciudad de México', left, y); y += 14;
+      doc.text('Tel: +52 55 1234 5678', left, y); y += 18;
+      doc.setDrawColor(0); doc.setLineWidth(0.5); doc.line(left, y, 560, y); y += 18;
+
+      doc.setFontSize(11); doc.setFont(undefined,'bold'); doc.text(typeLabel + ' - Recibo', left, y); y += 16;
+      doc.setFontSize(10); doc.setFont(undefined,'normal');
+      doc.text(`ID: ${record.id}`, left, y); doc.text(`Fecha: ${ (record.date instanceof Date) ? record.date.toLocaleString('es-MX') : new Date(record.date).toLocaleString('es-MX') }`, 360, y); y += 16;
+      doc.text(`Producto: ${record.productName}`, left, y); y += 14;
+      doc.text(`SKU: ${record.sku}`, left, y); y += 14;
+      if(typeLabel === 'Venta') doc.text(`Cliente: ${record.customer || '-'}`, left, y);
+      else doc.text(`Proveedor: ${record.supplier || '-'}`, left, y);
+      y += 20;
+
+      // table header
+      doc.setFont(undefined,'bold'); doc.text('Cant.', left + 0, y); doc.text('Descripción', left + 60, y); doc.text('Precio unit.', left + 330, y); doc.text('Total', left + 450, y); y += 12;
+      doc.setFont(undefined,'normal');
+      // item row
+      doc.text(String(record.quantity), left + 0, y); doc.text(record.productName, left + 60, y); doc.text(fmtMXN(record.unitPrice || record.unitCost || record.unit || 0), left + 330, y); doc.text(fmtMXN(record.total || (record.quantity * (record.unitPrice || record.unitCost || 0))), left + 450, y);
+      y += 24;
+      doc.setLineWidth(0.5); doc.line(left, y, 560, y); y += 16;
+
+      doc.setFont(undefined,'bold'); doc.text('Total: ' + fmtMXN(record.total || (record.quantity * (record.unitPrice || record.unitCost || 0))), left + 360, y);
+
+      // footer - espacio para firma o nota
+      y += 40; doc.setFontSize(9); doc.setFont(undefined,'normal'); doc.text('Gracias por su preferencia.', left, y);
+
+      // open in new window for preview + print; also prompt download
+      // Use dataurlnewwindow to show the PDF in a new tab
+      try {
+        doc.output('dataurlnewwindow');
+      } catch(e){
+        // fallback to save
+        doc.save(`${typeLabel}_${record.id}.pdf`);
+      }
+    }
+
+    // Fallback HTML receipt print (if jsPDF not loaded)
+    function generateReceiptHTMLandPrint(record, typeLabel){
+      const html = `<html><head><title>Recibo ${typeLabel}</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:12px}h2{margin:0 0 8px 0}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #ddd}</style></head><body><h2>Don Gustavo - ${typeLabel}</h2><p>ID: ${record.id} — Fecha: ${(record.date instanceof Date) ? record.date.toLocaleString('es-MX') : new Date(record.date).toLocaleString('es-MX')}</p><p>Producto: ${escapeHtml(record.productName)} — SKU: ${escapeHtml(record.sku)}</p><table><tr><th>Cant.</th><th>Precio</th><th>Total</th></tr><tr><td>${record.quantity}</td><td>${fmtMXN(record.unitPrice || record.unitCost || 0)}</td><td>${fmtMXN(record.total || (record.quantity * (record.unitPrice || record.unitCost || 0)))}</td></tr></table><p>Cliente/Proveedor: ${escapeHtml(record.customer || record.supplier || '-')}</p><p>Gracias por su preferencia.</p></body></html>`;
+      const w = window.open('', '_blank'); w.document.write(html); w.document.close(); w.print();
+    }
+
+    // Helper para generar recibo por id (venta o ingreso)
+    function generateReceiptPDFById(id, expectedType){
+      // search in sales and receipts
+      const s = sales.find(x => x.id === id);
+      if(s) return generateReceiptPDF(s, 'Venta');
+      const r = receipts.find(x => x.id === id);
+      if(r) return generateReceiptPDF(r, 'Ingreso');
+      alert('Registro no encontrado para generar recibo.');
+    }
+
+    /* Modal helpers */
+    function openModal(id){ const el = document.getElementById(id); if(el) el.style.display = 'flex'; }
+    function closeModal(id){ const el = document.getElementById(id); if(el) el.style.display = 'none'; }
+
+    /* Eventos al cargar */
+    document.addEventListener('DOMContentLoaded', ()=>{
+      initFilters(); render(); refreshSalesTable(); refreshReceiptsTable(); populateProductSelect();
+
+      $('#exportCsv').addEventListener('click', exportCSV);
+      $('#exportSalesCsv').addEventListener('click', exportSalesCSV);
+      $('#exportReceiptsCsv').addEventListener('click', exportReceiptsCSV);
+
+      $('#addProductBtn').addEventListener('click', ()=>{ openModal('modal'); $('#modal').style.display='flex'; });
+      $('#cancelModal').addEventListener('click', ()=> closeModal('modal'));
+      $('#saveProduct').addEventListener('click', ()=>{
+        const name = $('#p_name').value.trim(); if(!name) return alert('El nombre es obligatorio');
+        const price = parseFloat($('#p_price').value); const stock = parseInt($('#p_stock').value,10);
+        const p = { id: Date.now(), name, brand: $('#p_brand').value.trim() || 'Genérico', category: $('#p_category').value.trim() || 'Genérico', viscosity: $('#p_visc').value.trim() || '', price: isNaN(price)?0:price, stock: isNaN(stock)?0:stock, sku: $('#p_sku').value.trim() || ('SKU-' + Date.now()), desc: $('#p_desc').value.trim() || '' };
+        products.push(p); saveProducts(); closeModal('modal'); render(); alert('Producto creado. Puedes registrar ingresos desde el botón Ingreso.');
+      });
+
+      // Import
+      $('#importCsvBtn').addEventListener('click', ()=> openModal('importModal'));
+      $('#cancelImport').addEventListener('click', ()=> closeModal('importModal'));
+      $('#doImport').addEventListener('click', ()=>{ const f = $('#importFile').files[0]; if(!f) return alert('Seleccione un CSV'); const mode = document.querySelector('input[name="importMode"]:checked').value; doImportFromFile(f, mode); });
+      $('#importFile').addEventListener('change', (e)=>{ const f = e.target.files[0]; if(!f) return; previewImportFile(f, (res)=>{ const el = $('#importPreview'); if(!res.ok){ el.textContent = 'Error: '+res.message; el.style.color = 'var(--danger)'; } else { el.style.color='var(--muted)'; el.textContent = `Encabezados detectados: ${res.headers.join(', ')}. Muestra: ${JSON.stringify(res.sample)}`; } }); });
+
+      // Sales modal
+      $('#cancelSale').addEventListener('click', ()=> closeModal('saleModal'));
+      $('#saveSale').addEventListener('click', registerSale);
+      $('#viewSalesBtn').addEventListener('click', ()=>{ openModal('salesModal'); refreshSalesTable(); });
+      $('#closeSales').addEventListener('click', ()=> closeModal('salesModal'));
+      $('#undoLastSale').addEventListener('click', undoLastSale);
+      $('#clearSales').addEventListener('click', clearSales);
+
+      // Receipts (ingresos)
+      $('#viewReceiptsBtn').addEventListener('click', ()=>{ openModal('receiptsModal'); refreshReceiptsTable(); });
+      $('#closeReceipts').addEventListener('click', ()=> closeModal('receiptsModal'));
+      $('#undoLastReceipt').addEventListener('click', undoLastReceipt);
+      $('#clearReceipts').addEventListener('click', clearReceipts);
+      $('#cancelReceipt').addEventListener('click', ()=> closeModal('receiptModal'));
+      $('#saveReceipt').addEventListener('click', registerReceipt);
+
+      $('#receipt_product_select').addEventListener('change', ()=>{
+        const v = $('#receipt_product_select').value;
+        if(v) { $('#receipt_new_name').disabled = true; $('#receipt_new_brand').disabled = true; $('#receipt_new_category').disabled = true; } else { $('#receipt_new_name').disabled = false; $('#receipt_new_brand').disabled = false; $('#receipt_new_category').disabled = false; }
+      });
+
+      // Product records modal controls
+      $('#closeProductRecords').addEventListener('click', ()=> closeModal('productRecordsModal'));
+      $('#printProductRecords').addEventListener('click', ()=> {/* handled in openProductRecords */});
+      $('#exportProductRecordsCsv').addEventListener('click', ()=> {/* handled in openProductRecords */});
+
+      // Keyboard escape to close modals
+      document.addEventListener('keydown', e=>{
+        if(e.key==='Escape'){ closeModal('modal'); closeModal('importModal'); closeModal('saleModal'); closeModal('salesModal'); closeModal('receiptModal'); closeModal('receiptsModal'); closeModal('productRecordsModal'); }
+      });
+
+      // Expose some functions globally for inline handlers
+      window.viewProduct = viewProduct;
+      window.duplicateProduct = duplicateProduct;
+      window.openSaleModal = openSaleModal;
+      window.openReceiptModalFor = openReceiptModalFor;
+      window.openProductRecords = openProductRecords;
+      window.generateReceiptPDFById = generateReceiptPDFById;
+    });
+  </script>
+</body>
+</html>
